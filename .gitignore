@@ -1,0 +1,26 @@
+# Environment & private local profile
+.env
+.env.local
+config/profile.local.yaml
+config/*.local.yaml
+
+# SQLite databases & rolling backups
+*.db
+*.db-wal
+*.db-shm
+data/
+backups/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,18 @@
+{
+  "name": "Two Cents — Personal Finance",
+  "short_name": "2cents",
+  "description": "Private read-only financial insights powered by Firefly III and local AI",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0D0907",
+  "theme_color": "#0D0907",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg?v=9",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

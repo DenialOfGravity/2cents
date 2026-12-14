@@ -1,0 +1,29 @@
+services:
+  twocents:
+    build: .
+    container_name: 2cents-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # Bind to localhost or LAN IP only — put behind a reverse proxy + 2FA (e.g. Authelia)
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/data
+      - ./config:/config:ro
+
+  twocents-mcp:
+    build: .
+    container_name: 2cents-mcp
+    restart: unless-stopped
+    command: ["uvicorn", "app.mcp_server:mcp_app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
+    env_file:
+      - .env
+    ports:
+      # Strictly LAN/local-only — NEVER expose port 8001 through a public reverse proxy
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ./data:/data
+      - ./config:/config:ro
+    depends_on:
+      - twocents

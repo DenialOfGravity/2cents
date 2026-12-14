@@ -1,0 +1,52 @@
+# ==============================================================================
+# Two Cents (2cents) — Personal Profile & Custom Rules Template
+# Copy to `config/profile.local.yaml` (gitignored) and point TWOCENTS_PROFILE_FILE
+# to it. Keeps your personal employers, landlords, and local merchants out of Git.
+# ==============================================================================
+
+# Optional display name used in AI analyst system prompts
+owner_name: ""
+
+# Optional city/country hint to improve automatic LLM merchant categorization
+locale_hint: ""
+
+# Label shown on the left-hand salary source node of the Sankey diagram
+employer_label: "Salary"
+
+# Substrings matching your employer's payroll deposits (enables payday month alignment).
+# If left empty, Two Cents auto-detects regular recurring payroll-sized deposits.
+employer_patterns:
+  # - "acme corp"
+
+# Friendly labels for recurring fixed bills on the Sankey diagram (lowercase match -> label)
+label_overrides:
+  # "john doe landlord": "Rent"
+  # "acme fiber": "Fiber Internet"
+
+# Extra corporate/non-personal deposit payers to ignore when matching group-purchase splits
+non_personal_patterns:
+  # - "tax office"
+  # - "health insurer"
+
+# Extra brand alias expansions used by Ask AI & MCP search tools
+merchant_aliases:
+  # grocery_chain: ["grocery_chain", "gc exp"]
+  # insurer: ["insurer", "claims partner ltd"]
+
+# City/region words to strip from bank card terminal merchant strings during normalization
+location_strip_words:
+  # - "london"
+  # - "berlin"
+
+# Extra deterministic merchant rules seeded into SQLite (priority 80-95; UI rules use 120)
+rules:
+  # - pattern: "acme corp"
+  #   match_type: substr
+  #   category: income
+  #   is_fixed: 1
+  #   priority: 95
+  # - pattern: "john doe landlord"
+  #   match_type: substr
+  #   category: housing
+  #   is_fixed: 1
+  #   priority: 95

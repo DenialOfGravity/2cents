@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D0907" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="2cents" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg?v=9" />
+  <link rel="apple-touch-icon" href="/icon.svg?v=9" />
+  <title>Two Cents</title>
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Ultra-Minimal Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn hidden" id="btn-back" aria-label="Back">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <img src="/static/logo-wordmark.svg?v=9" class="brand-wordmark" id="brand-wordmark" alt="2cents" />
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-settings" aria-label="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Nav Bar -->
+    <nav class="desktop-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-tab="home">Home</button>
+      <button class="nav-item" data-tab="trends">Trends</button>
+      <button class="nav-item" data-tab="ai">Ask AI</button>
+      <button class="nav-item" data-tab="sankey">Sankey</button>
+      <button class="nav-item" data-tab="transactions">Transactions</button>
+      <button class="nav-item" data-tab="review">Manage <span class="badge hidden" data-review-badge>0</span></button>
+    </nav>
+
+    <!-- Main Viewport -->
+    <main class="main-content" id="main-content">
+      <section class="tab-view active" id="view-home"></section>
+      <section class="tab-view" id="view-trends"></section>
+      <section class="tab-view" id="view-ai"></section>
+      <section class="tab-view" id="view-sankey"></section>
+      <section class="tab-view" id="view-transactions"></section>
+      <section class="tab-view" id="view-review"></section>
+    </main>
+
+    <!-- Mobile Bottom Navigation: Home | Trends | Ask AI (centre) | Sankey | Manage -->
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button class="bnav-item active" data-tab="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </button>
+      <button class="bnav-item" data-tab="trends">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+        <span>Trends</span>
+      </button>
+      <button class="bnav-item bnav-center" data-tab="ai">
+        <div class="bnav-ai-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3z"/></svg>
+        </div>
+        <span>Ask AI</span>
+      </button>
+      <button class="bnav-item" data-tab="sankey">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h4c4 0 4 6 8 6h4"/><path d="M4 18h4c4 0 4-6 8-6h4"/><path d="M4 12h16"/></svg>
+        <span>Sankey</span>
+      </button>
+      <button class="bnav-item" data-tab="review">
+        <div class="bnav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/><circle cx="19" cy="18" r="2"/></svg>
+          <span class="badge hidden" data-review-badge>0</span>
+        </div>
+        <span>Manage</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Reusable Swipe-Down Overlay Sheet (Tx Detail, Settings, Group Edit, Past Chats, Category Edit) -->
+  <div class="modal-backdrop hidden" id="sheet-backdrop">
+    <div class="modal-sheet" id="sheet-panel">
+      <div class="sheet-drag-zone" id="sheet-drag-zone">
+        <div class="sheet-handle"></div>
+      </div>
+      <div id="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Compact Custom Category Picker Overlay (stacks cleanly above sheets too) -->
+  <div class="cat-picker-backdrop hidden" id="cat-picker-backdrop">
+    <div class="cat-picker-panel" id="cat-picker-panel"></div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/static/app.js?v=9"></script>
+</body>
+</html>
