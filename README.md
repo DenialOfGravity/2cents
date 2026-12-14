@@ -57,10 +57,14 @@ cp .env.example .env
 cp config/profile.example.yaml config/profile.local.yaml
 ```
 
-Edit `.env` with your read-only Firefly III DB credentials, local LLM endpoint, and optional Paperless-ngx URL/token.
+Edit `.env` with your read-only Firefly III connection (REST API token **or** `SELECT`-only MariaDB credentials), local LLM endpoint, and optional Paperless-ngx URL/token.
 Edit `config/profile.local.yaml` with your own employer patterns, recurring bill labels, and custom merchant rules (both `.env` and `config/profile.local.yaml` are gitignored).
 
-#### Creating a strictly `SELECT`-only Firefly III MariaDB user
+#### Option A: Firefly III REST API (PostgreSQL, MariaDB, or SQLite)
+
+Set `FIREFLY_API_URL` and a Personal Access Token in `FIREFLY_API_TOKEN` inside `.env`. Only `GET` requests are issued.
+
+#### Option B: Creating a strictly `SELECT`-only Firefly III MariaDB user
 
 ```sql
 CREATE USER 'twocents_ro'@'%' IDENTIFIED BY 'strong-random-password';
