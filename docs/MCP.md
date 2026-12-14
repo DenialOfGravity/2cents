@@ -6,9 +6,10 @@ Two Cents includes a built-in **Model Context Protocol (MCP `2025-03-26`)** serv
 
 ## Security & Access Controls
 
-1. **Strictly Local / LAN-Only**
+1. **Strictly Local / LAN / Tailscale Only**
    - Served on a dedicated port (`TWOCENTS_MCP_PORT`, default `8001`), separate from the web UI (`8000`), and never intended to be exposed through a public reverse proxy.
-   - Defense-in-depth middleware rejects any request carrying `X-Forwarded-For`, `X-Forwarded-Host`, `CF-Connecting-IP`, or `Forwarded` headers, as well as any non-RFC1918 / non-loopback client IP (`HTTP 403`).
+   - Defense-in-depth middleware rejects any request carrying `X-Forwarded-For`, `X-Forwarded-Host`, `CF-Connecting-IP`, or `Forwarded` headers, as well as any non-local client IP (`HTTP 403`). Loopback (`127.0.0.0/8`, `::1`), RFC1918 private LAN ranges, link-local, and Tailscale (`100.64.0.0/10` CGNAT and `fd7a:115c:a1e0::/48` ULA, including IPv4-mapped `::ffff:`) are allowed.
+   - Cross-origin browser requests (`Origin` mismatching `Host` or `Sec-Fetch-Site: cross-site`) are blocked with `HTTP 403` to protect against DNS-rebinding attacks.
 2. **Never Touches Your Banking Database**
    - Every write tool operates exclusively on Two Cents's local SQLite copy and automatically takes a `pre_action.db` rolling backup before modifying data.
 3. **Live ON/OFF & Read-Only Controls**
