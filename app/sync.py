@@ -24,6 +24,12 @@ _GLUED_SUFFIX_RE = (
     if LOCATION_STRIP_PATTERNS
     else None
 )
+_PROCESSOR_PREFIX_RE = re.compile(
+    r"^(?:ccv\*|sumup\s*\*+|mol\*|sq\s*\*+|iz\s*\*+|"
+    r"(?:payconiq(?:\s+by\s+bancontact)?|bancontact|banksys|bcmc|wero|apple\s*pay|google\s*pay)"
+    r"(?:\s*[-/:*]+\s*|\s+))",
+    re.I,
+)
 _NOISE_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -31,9 +37,13 @@ def normalize_merchant(counterparty: str, description: str = "") -> str:
     raw = (counterparty or description or "").strip()
     if not raw:
         return "unknown"
-    # Clean common payment processor prefixes while keeping the brand
+    # Clean common payment processor and European card/wallet prefixes while keeping the brand
     s = raw.lower()
-    s = re.sub(r"^(ccv\*|sumup\s*\*+|mol\*|sq\s*\*+|iz\s*\*+)", "", s).strip()
+    for _ in range(2):
+        cleaned = _PROCESSOR_PREFIX_RE.sub("", s).strip()
+        if cleaned == s:
+            break
+        s = cleaned
     if _GLUED_SUFFIX_RE:
         s = _GLUED_SUFFIX_RE.sub("", s)
     if _CITY_SUFFIX_RE:

@@ -26,12 +26,25 @@ _CORPORATE_LEGAL_RE = re.compile(
     re.I,
 )
 
-_PAYMENT_FROM_RE = re.compile(r"payment from\s+([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ ,.'\-]{2,50})", re.I)
+_PAYMENT_FROM_RE = re.compile(
+    r"(?:payment\s+from|instant\s+transfer\s+from|betaling\s+van|overschrijving\s+van|"
+    r"instantoverschrijving\s+van|paiement\s+de|virement(?:\s+instantan[eé])?\s+de)\s+"
+    r"([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ ,.'\-]{1,60})",
+    re.I,
+)
+
+_SENDER_TRAIL_RE = re.compile(
+    r"\s+\b(?:message|mededeling|communication|omschrijving|referentie|reference|"
+    r"bic|iban|ref|date|card|kaart|terminal)\b.*$",
+    re.I,
+)
 
 _STOPWORDS = {
     "payment", "from", "instant", "money", "transfer", "euro", "bic", "with", "debit",
     "card", "number", "the", "and", "for", "sending", "account", "european", "direct",
     "virement", "pour", "avec", "des", "banksys", "bancontact", "sepa",
+    "betaling", "overschrijving", "instantoverschrijving", "mededeling", "omschrijving",
+    "communication", "referentie", "paiement", "wero", "payconiq", "iban", "voor",
 }
 
 _CLEAN_FRACTIONS = [
@@ -71,14 +84,22 @@ def _extract_tokens(text: str) -> set[str]:
     return {t for t in toks if t not in _STOPWORDS}
 
 
+def _clean_extracted_person(raw: str) -> str:
+    cleaned = _SENDER_TRAIL_RE.sub("", raw or "")
+    return cleaned.strip(" .,-:")
+
+
 def extract_person_name(row: dict) -> str:
-    """Return the human sender's display name (unwrapping BANKSYS 'Payment from <Name>')."""
+    """Return the human sender's display name (unwrapping BANKSYS/Payconiq/Wero 'Payment from <Name>')."""
     cp = (row.get("counterparty") or "").strip()
     desc = (row.get("description") or "").strip()
     m = _PAYMENT_FROM_RE.search(desc)
-    if m and (not cp or cp.lower() in ("banksys", "bancontact", "revolut", "wero", "payconiq")):
-        return m.group(1).strip(" .,")
-    return cp or (m.group(1).strip(" .,") if m else "Unknown")
+    cp_low = cp.lower()
+    if m and (not cp or any(w in cp_low for w in ("banksys", "bancontact", "revolut", "wero", "payconiq"))):
+        sender = _clean_extracted_person(m.group(1))
+        if sender:
+            return sender
+    return cp or (_clean_extracted_person(m.group(1)) if m else "Unknown")
 
 
 def is_personal_account_deposit(row: dict) -> bool:
@@ -94,12 +115,14 @@ def is_personal_account_deposit(row: dict) -> bool:
     cp_low = cp.lower()
     desc_low = desc.lower()
 
-    # Special case: Revolut / Wero / Payconiq via BANKSYS where description explicitly says "Payment from <Person>"
-    if cp_low in ("banksys", "bancontact", "payconiq", "wero"):
+    # Special case: Revolut / Wero / Payconiq / BANKSYS wrappers where description names the sender
+    if any(w in cp_low for w in ("banksys", "bancontact", "payconiq", "wero")):
         m = _PAYMENT_FROM_RE.search(desc)
         if not m:
             return False
-        sender = m.group(1).strip()
+        sender = _clean_extracted_person(m.group(1))
+        if not sender or len(re.findall(r"[A-Za-zÀ-ÿ]{2,}", sender)) < 2:
+            return False
         if any(p in sender.lower() for p in _CORPORATE_REJECT_PATTERNS) or _CORPORATE_LEGAL_RE.search(sender):
             return False
         return True
@@ -123,7 +146,21 @@ def is_personal_account_deposit(row: dict) -> bool:
     # Strongly confirm if it has bank transfer / person-to-person markers
     p2p_hint = any(
         k in desc_low
-        for k in ("instant money transfer", "sending money in euro", "payment from", "virement", "iban", "bic ")
+        for k in (
+            "instant money transfer",
+            "sending money in euro",
+            "payment from",
+            "betaling van",
+            "overschrijving",
+            "instantoverschrijving",
+            "paiement de",
+            "virement",
+            "mededeling",
+            "wero",
+            "payconiq",
+            "iban",
+            "bic ",
+        )
     )
     if p2p_hint:
         return True
