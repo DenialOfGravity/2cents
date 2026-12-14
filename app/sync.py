@@ -3,6 +3,7 @@ import re
 from datetime import datetime, timezone
 import pymysql
 from .config import (
+    CURRENCY_CODE,
     FIREFLY_DB_HOST,
     FIREFLY_DB_PORT,
     FIREFLY_DB_NAME,
@@ -95,7 +96,7 @@ def sync_from_firefly() -> dict:
                     tj.transaction_group_id AS group_id,
                     DATE_FORMAT(tj.date, '%Y-%m-%d') AS tx_date,
                     tt.type AS tx_type,
-                    COALESCE(tc.code, 'EUR') AS currency,
+                    tc.code AS currency,
                     tj.description,
                     MAX(CASE WHEN t.amount < 0 THEN t.account_id END) AS src_id,
                     MAX(CASE WHEN t.amount < 0 THEN a.name END) AS src_name,
@@ -161,10 +162,11 @@ def sync_from_firefly() -> dict:
             conn.execute(
                 """
                 INSERT INTO accounts (firefly_id, name, account_type, currency, iban, current_balance, active, updated_at)
-                VALUES (?, ?, ?, 'EUR', ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(firefly_id) DO UPDATE SET
                     name = excluded.name,
                     account_type = excluded.account_type,
+                    currency = excluded.currency,
                     iban = excluded.iban,
                     current_balance = excluded.current_balance,
                     active = excluded.active,
@@ -174,6 +176,7 @@ def sync_from_firefly() -> dict:
                     int(a["firefly_id"]),
                     a["name"],
                     a["account_type"],
+                    CURRENCY_CODE,
                     a["iban"],
                     round(float(a["balance"] or 0.0), 2),
                     1 if a["active"] else 0,
@@ -238,7 +241,7 @@ def sync_from_firefly() -> dict:
                         tx_type,
                         amt,
                         signed,
-                        j["currency"] or "EUR",
+                        j["currency"] or CURRENCY_CODE,
                         src_id,
                         src_name,
                         dst_id,
@@ -287,7 +290,7 @@ def sync_from_firefly() -> dict:
                         tx_type,
                         amt,
                         signed,
-                        j["currency"] or "EUR",
+                        j["currency"] or CURRENCY_CODE,
                         src_id,
                         src_name,
                         dst_id,
