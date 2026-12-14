@@ -1,10 +1,12 @@
+import csv
+import io
 import json
 import re
 import threading
 import time
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -506,22 +508,35 @@ def api_merchant_patch(merchant_key: str, body: MerchantPatch):
 
 # ---------- Transactions (Local-Only Tweaks — NEVER writes to Firefly!) ----------
 
-@app.get("/api/transactions")
-def api_transactions(
-    q: str | None = Query(None),
-    category: str | None = Query(None),
-    merchant_key: str | None = Query(None),
-    month: str | None = Query(None),
-    mode: str = Query("aligned", pattern="^(aligned|calendar)$"),
-    account_id: int | None = Query(None),
-    tx_type: str | None = Query(None),
-    fixed_only: bool = Query(False),
-    sort: str = Query("date_desc", pattern="^(date_desc|date_asc|amount_desc|amount_asc)$"),
-    limit: int = Query(80, ge=1, le=250),
-    offset: int = Query(0, ge=0),
-):
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe_cell(value: object) -> str:
+    """Neutralize spreadsheet formula injection while keeping empty values clean."""
+    if value is None:
+        return ""
+    text = str(value)
+    if not text:
+        return ""
+    stripped = text.lstrip(" ")
+    if text.startswith(_FORMULA_PREFIXES) or (stripped and stripped[0] in ("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
+
+def _build_tx_query(
+    q: str | None,
+    category: str | None,
+    merchant_key: str | None,
+    month: str | None,
+    mode: str,
+    account_id: int | None,
+    tx_type: str | None,
+    fixed_only: bool,
+    sort: str,
+) -> tuple[str, list, str]:
     where = ["t.tx_type != 'Opening balance'"]
-    params = []
+    params: list = []
     if q:
         like = f"%{q.lower()}%"
         where.append("(LOWER(t.counterparty) LIKE ? OR LOWER(t.description) LIKE ? OR LOWER(t.user_notes) LIKE ? OR LOWER(t.merchant_key) LIKE ?)")
@@ -551,8 +566,26 @@ def api_transactions(
         "amount_desc": "t.amount DESC, t.date DESC",
         "amount_asc": "t.amount ASC, t.date DESC",
     }
-    order_sql = order_map[sort]
-    where_sql = " AND ".join(where)
+    return " AND ".join(where), params, order_map[sort]
+
+
+@app.get("/api/transactions")
+def api_transactions(
+    q: str | None = Query(None),
+    category: str | None = Query(None),
+    merchant_key: str | None = Query(None),
+    month: str | None = Query(None),
+    mode: str = Query("aligned", pattern="^(aligned|calendar)$"),
+    account_id: int | None = Query(None),
+    tx_type: str | None = Query(None),
+    fixed_only: bool = Query(False),
+    sort: str = Query("date_desc", pattern="^(date_desc|date_asc|amount_desc|amount_asc)$"),
+    limit: int = Query(80, ge=1, le=250),
+    offset: int = Query(0, ge=0),
+):
+    where_sql, params, order_sql = _build_tx_query(
+        q, category, merchant_key, month, mode, account_id, tx_type, fixed_only, sort
+    )
 
     with db_session() as conn:
         total = conn.execute(
@@ -627,6 +660,88 @@ def api_transactions(
             r["paperless_url"] = f"{PAPERLESS_PUBLIC_URL}/documents/{r['paperless_doc_id']}/details"
 
     return {"total": total, "items": rows}
+
+
+@app.get("/api/transactions/export.csv")
+def api_transactions_export_csv(
+    q: str | None = Query(None),
+    category: str | None = Query(None),
+    merchant_key: str | None = Query(None),
+    month: str | None = Query(None),
+    mode: str = Query("aligned", pattern="^(aligned|calendar)$"),
+    account_id: int | None = Query(None),
+    tx_type: str | None = Query(None),
+    fixed_only: bool = Query(False),
+    sort: str = Query("date_desc", pattern="^(date_desc|date_asc|amount_desc|amount_asc)$"),
+):
+    """Export matching transactions as UTF-8 BOM CSV with spreadsheet formula-injection protection."""
+    where_sql, params, order_sql = _build_tx_query(
+        q, category, merchant_key, month, mode, account_id, tx_type, fixed_only, sort
+    )
+    with db_session() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT t.date,
+                   COALESCE(t.user_effective_month, t.auto_effective_month) AS effective_month,
+                   t.tx_type, t.amount, t.signed_amount, t.currency,
+                   c.name AS cat_name, t.counterparty, t.merchant_key, t.description,
+                   t.source_account_name, t.dest_account_name,
+                   COALESCE(t.user_is_fixed, t.auto_is_fixed) AS is_fixed,
+                   t.user_notes
+            FROM transactions t
+            LEFT JOIN categories c ON c.id = COALESCE(t.user_category_id, t.auto_category_id)
+            WHERE {where_sql}
+            ORDER BY {order_sql}
+            """,
+            params,
+        ).fetchall()
+
+    buf = io.StringIO()
+    buf.write("\ufeff")
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(
+        [
+            "date",
+            "effective_month",
+            "tx_type",
+            "amount",
+            "signed_amount",
+            "currency",
+            "category",
+            "counterparty",
+            "merchant_key",
+            "description",
+            "source_account",
+            "dest_account",
+            "is_fixed",
+            "notes",
+        ]
+    )
+    for r in rows:
+        writer.writerow(
+            [
+                _csv_safe_cell(r["date"]),
+                _csv_safe_cell(r["effective_month"]),
+                _csv_safe_cell(r["tx_type"]),
+                f"{float(r['amount'] or 0.0):.2f}",
+                f"{float(r['signed_amount'] or 0.0):.2f}",
+                _csv_safe_cell(r["currency"]),
+                _csv_safe_cell(r["cat_name"] or ""),
+                _csv_safe_cell(r["counterparty"]),
+                _csv_safe_cell(r["merchant_key"]),
+                _csv_safe_cell(r["description"]),
+                _csv_safe_cell(r["source_account_name"] or ""),
+                _csv_safe_cell(r["dest_account_name"] or ""),
+                "yes" if r["is_fixed"] else "no",
+                _csv_safe_cell(r["user_notes"] or ""),
+            ]
+        )
+
+    return Response(
+        content=buf.getvalue().encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="2cents-transactions.csv"'},
+    )
 
 
 @app.get("/api/merchants/{merchant_key:path}/samples")

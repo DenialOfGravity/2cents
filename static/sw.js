@@ -1,5 +1,5 @@
-const CACHE = 'twocents-shell-v9';
-const ASSETS = ['/', '/manifest.webmanifest', '/icon.svg?v=9', '/static/logo-wordmark.svg?v=9'];
+const CACHE = 'twocents-shell-v10';
+const ASSETS = ['/', '/manifest.webmanifest', '/icon.svg?v=10', '/static/logo-wordmark.svg?v=10'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

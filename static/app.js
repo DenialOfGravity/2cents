@@ -40,6 +40,7 @@
     swReg: null,
     watchedJobs: {}, // jobId -> { sessionId, question }
     notifyEnabled: localStorage.getItem('cash_notify') === '1',
+    hideAmounts: localStorage.getItem('twocents_hide_amounts') === '1',
     reportBusy: false,
   };
 
@@ -47,12 +48,14 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   const fmtEUR = (v, signed = false) => {
+    if (state.hideAmounts) return '€ •••';
     const n = Number(v || 0);
     const abs = Math.abs(n).toLocaleString('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     if (signed) return (n > 0 ? '+€' : n < 0 ? '-€' : '€') + abs;
     return (n < 0 ? '-€' : '€') + abs;
   };
   const fmtEUR0 = (v) => {
+    if (state.hideAmounts) return '€ •••';
     const n = Number(v || 0);
     const abs = Math.round(Math.abs(n)).toLocaleString('en-IE');
     return (n < 0 ? '-€' : '€') + abs;
@@ -1640,6 +1643,13 @@
     if (f.month) qs.set('month', f.month);
     if (f.fixedOnly) qs.set('fixed_only', 'true');
 
+    const exportQs = new URLSearchParams({ mode: state.mode, sort: f.sort || 'date_desc' });
+    if (f.q) exportQs.set('q', f.q);
+    if (f.category) exportQs.set('category', f.category);
+    if (f.merchantKey) exportQs.set('merchant_key', f.merchantKey);
+    if (f.month) exportQs.set('month', f.month);
+    if (f.fixedOnly) exportQs.set('fixed_only', 'true');
+
     const data = await api(`/api/transactions?${qs}`);
     const el = $('#view-transactions');
     el.innerHTML = `
@@ -1674,7 +1684,10 @@
       </div>
 
       <div class="section">
-        <div class="section-head"><div class="section-title">${data.total} transactions</div></div>
+        <div class="section-head">
+          <div class="section-title">${data.total} transactions</div>
+          <a class="btn btn-sm" id="tx-export-csv" href="/api/transactions/export.csv?${exportQs.toString()}" download="2cents-transactions.csv">Export CSV</a>
+        </div>
         ${data.items.length ? data.items.map(renderTxRow).join('') : '<div class="muted">No matching transactions.</div>'}
       </div>
     `;
@@ -3125,12 +3138,32 @@
     }
   }
 
+  function syncPrivacyButton() {
+    const btn = $('#btn-privacy');
+    if (!btn) return;
+    const on = !!state.hideAmounts;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? 'Show amounts' : 'Hide amounts');
+    btn.title = on ? 'Show amounts' : 'Hide amounts';
+    btn.innerHTML = on
+      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>'
+      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  }
+
   // ---------- Init ----------
   function init() {
     initSheetSwipe();
+    syncPrivacyButton();
     $$('[data-tab]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $('#btn-back').addEventListener('click', goBack);
     $('#brand-wordmark').addEventListener('click', () => switchTab('home'));
+    $('#btn-privacy')?.addEventListener('click', () => {
+      state.hideAmounts = !state.hideAmounts;
+      localStorage.setItem('twocents_hide_amounts', state.hideAmounts ? '1' : '0');
+      syncPrivacyButton();
+      loadTab(state.tab, true);
+    });
     $('#btn-settings').addEventListener('click', openSettingsSheet);
     $('#sheet-backdrop').addEventListener('click', (e) => {
       if (e.target.id === 'sheet-backdrop') closeSheet();
