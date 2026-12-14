@@ -17,6 +17,7 @@ import ipaddress
 import json
 import sys
 from typing import Any
+from urllib.parse import urlparse
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
@@ -723,23 +724,50 @@ def _mcp_startup():
     init_db()
 
 
+_TAILSCALE_CGNAT = ipaddress.ip_network("100.64.0.0/10")
+
+
 def _is_local_request(request: Request) -> bool:
-    """Defense-in-depth: block any proxied request or non-private/loopback client IP."""
+    """Defense-in-depth: block any proxied request or non-private/loopback/Tailscale client IP."""
     for h in ("x-forwarded-for", "x-forwarded-host", "cf-connecting-ip", "forwarded"):
         if h in request.headers:
             return False
     host = request.client.host if request.client else ""
     try:
-        ip = ipaddress.ip_address(host)
-        return ip.is_private or ip.is_loopback
+        ip = ipaddress.ip_address(host.split("%", 1)[0])
+        mapped = getattr(ip, "ipv4_mapped", None)
+        if mapped is not None:
+            ip = mapped
+        if ip.is_loopback or ip.is_private or ip.is_link_local:
+            return True
+        return ip.version == 4 and ip in _TAILSCALE_CGNAT
     except ValueError:
         return False
 
 
+def _is_allowed_origin(request: Request) -> bool:
+    """Block cross-origin browser requests to prevent DNS-rebinding or CSRF against localhost/LAN."""
+    origin = request.headers.get("origin")
+    if origin:
+        parsed = urlparse(origin)
+        req_host = (request.headers.get("host") or "").lower()
+        return bool(parsed.scheme in ("http", "https") and parsed.netloc and parsed.netloc.lower() == req_host)
+    return request.headers.get("sec-fetch-site", "").lower() != "cross-site"
+
+
+def _authorize_mcp_request(request: Request) -> JSONResponse | None:
+    if not _is_local_request(request):
+        return JSONResponse({"error": "MCP is strictly local-only (loopback, LAN, or Tailscale)"}, status_code=403)
+    if not _is_allowed_origin(request):
+        return JSONResponse({"error": "Cross-origin MCP requests are blocked"}, status_code=403)
+    return None
+
+
 @mcp_app.get("/health")
 def mcp_health(request: Request):
-    if not _is_local_request(request):
-        return JSONResponse({"error": "Local LAN access only"}, status_code=403)
+    denied = _authorize_mcp_request(request)
+    if denied:
+        return denied
     cfg = get_app_settings()
     return {
         "ok": True,
@@ -755,8 +783,9 @@ def mcp_health(request: Request):
 
 @mcp_app.post("/mcp")
 async def mcp_endpoint(request: Request):
-    if not _is_local_request(request):
-        return JSONResponse({"error": "MCP is strictly local-only"}, status_code=403)
+    denied = _authorize_mcp_request(request)
+    if denied:
+        return denied
     cfg = get_app_settings()
     if not cfg["mcp_enabled"]:
         return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32003, "message": "MCP server is disabled"}}, status_code=503)
@@ -779,8 +808,9 @@ async def mcp_endpoint(request: Request):
 
 @mcp_app.delete("/mcp")
 async def mcp_delete(request: Request):
-    if not _is_local_request(request):
-        return JSONResponse({"error": "MCP is strictly local-only"}, status_code=403)
+    denied = _authorize_mcp_request(request)
+    if denied:
+        return denied
     return Response(status_code=204)
 
 
